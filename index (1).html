@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PharmaGest</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f7a4f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f7f5;--card:#fff;--ink:#14221b;--mut:#5d6f65;--line:#dfe7e2;--pri:#0f7a4f;--pri-ink:#fff;--warn:#b45309;--warn-bg:#fef3c7;--bad:#b91c1c;--bad-bg:#fee2e2;--ok:#15803d;--ok-bg:#dcfce7}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a15;--card:#17261f;--ink:#e7f1ec;--mut:#97aaa0;--line:#27382f;--pri:#34c586;--pri-ink:#04170e;--warn:#fbbf24;--warn-bg:#3a2a07;--bad:#f87171;--bad-bg:#3b1414;--ok:#4ade80;--ok-bg:#0f3322}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.top{position:sticky;top:0;z-index:20;background:var(--pri);color:var(--pri-ink);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+header.top h1{font-size:18px;margin:0;flex:1;font-weight:700}
+header.top button{background:transparent;border:1px solid currentColor;border-radius:10px;color:inherit;padding:6px 10px;opacity:.9}
+.banner{background:var(--warn-bg);color:var(--warn);font-size:13px;padding:8px 16px}
+main{max-width:720px;margin:0 auto;padding:14px 14px calc(90px + env(safe-area-inset-bottom))}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
+.tab{background:none;border:0;padding:9px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mut);position:relative}
+.tab .ic{font-size:21px;line-height:1}
+.tab.on{color:var(--pri);font-weight:700}
+.tab .bd{position:absolute;top:4px;left:calc(50% + 8px);background:var(--bad);color:#fff;border-radius:9px;font-size:11px;min-width:18px;padding:0 5px;text-align:center}
+</style>
+
+<header class="top">
+  <h1 id="title">PharmaGest</h1>
+  <button data-act="settings" aria-label="Réglages">⚙ Réglages</button>
+</header>
+<div class="banner" id="banner" hidden>Mode hors ligne : les données restent sur cet appareil. Faites une sauvegarde régulière (Réglages).</div>
+<main id="view"></main>
+<nav class="tabs">
+  <button class="tab" data-act="tab" data-tab="caisse"><span class="ic">🛒</span>Caisse<span class="bd" id="bd" hidden></span></button>
+  <button class="tab" data-act="tab" data-tab="stock"><span class="ic">💊</span>Stock</button>
+  <button class="tab" data-act="tab" data-tab="ventes"><span class="ic">🧾</span>Ventes</button>
+  <button class="tab" data-act="tab" data-tab="rapport"><span class="ic">📊</span>Rapport</button>
+</nav>
+<div id="modal"></div>
+<div id="toast" hidden></div>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 12px}
+.card h3{margin:0 0 8px;font-size:16px}
+.inp{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:44px}
+.inp:focus{outline:2px solid var(--pri);outline-offset:0}
+.srch{margin-bottom:12px}
+.btn{border:0;border-radius:12px;padding:12px 16px;font-weight:600;background:var(--pri);color:var(--pri-ink);min-height:44px}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:var(--bad);color:#fff}
+.btn.sm{padding:7px 12px;min-height:36px;font-size:14px}
+.btn.full{width:100%}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.grow{flex:1;min-width:0}
+.muted{color:var(--mut)}small,.sm{font-size:13px;color:var(--mut)}
+.lbl{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;font-weight:600;margin:2px 4px 0 0}
+.chip.bad{background:var(--bad-bg);color:var(--bad)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.ok{background:var(--ok-bg);color:var(--ok)}
+.empty{text-align:center;padding:28px 12px;color:var(--mut)}
+.empty .btn{margin:6px 4px 0}
+</style>
+
+<style>
+.prow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.prow:active{background:var(--ok-bg)}
+.prow .nm{font-weight:600}
+.prow .pr{font-weight:700;color:var(--pri);white-space:nowrap}
+.prow.off{opacity:.55}
+.line{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.line small{display:block}
+.qty{display:flex;align-items:center;gap:6px}
+.qty button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-size:18px}
+.qty span{min-width:22px;text-align:center;font-weight:700}
+.lt{min-width:74px;text-align:right;font-weight:600}
+.x{background:none;border:0;color:var(--mut);padding:6px;font-size:16px}
+.tot{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;font-weight:800;margin:12px 0}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+</style>
+
+<style>
+.srow{display:flex;gap:10px;align-items:flex-start}
+.stk{font-size:22px;font-weight:800;text-align:right;min-width:52px;line-height:1.1}
+.stk small{display:block;font-weight:400}
+.bar{display:flex;gap:8px;margin-bottom:12px}
+.bar select{flex:0 0 auto;width:auto}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpi b{display:block;font-size:20px;margin-top:2px}
+.kpi.bad b{color:var(--bad)}.kpi.good b{color:var(--ok)}
+.tp{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:14px}
+.tp .tn{flex:0 0 40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp .tb{flex:1;background:var(--line);border-radius:6px;height:10px;overflow:hidden}
+.tp .tb i{display:block;height:100%;background:var(--pri)}
+.tp .tv{flex:0 0 auto;font-weight:700}
+.sale{cursor:pointer}
+.sale .hd{display:flex;gap:10px;align-items:center}
+.sale.void{opacity:.6}
+.sale.void .tt{text-decoration:line-through}
+.ov{position:fixed;inset:0;background:#000a;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 6px}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;z-index:90;max-width:90vw;text-align:center;font-size:14px}
+</style>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
+const S={tab:'caisse',products:new Map(),sales:new Map(),cfg:{nom:'Ma pharmacie',devise:'FC',taux:2800},
+  cart:[],co:{client:'',paiement:'Espèces',remise:''},q:'',sq:'',filter:'all',vf:'all',period:'today',open:null,mode:'',ready:false,busy:false};
+let db=null,pending=null,toastT=null;
+
+/* ---------- Format ---------- */
+const nf=new Intl.NumberFormat('fr-FR');
+function money(fc){
+  if(S.cfg.devise==='USD')return (fc/S.cfg.taux).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' $';
+  return nf.format(Math.round(fc))+' FC';
+}
+const toDisp=fc=>S.cfg.devise==='USD'?Math.round(fc/S.cfg.taux*100)/100:Math.round(fc);
+const toFC=v=>S.cfg.devise==='USD'?Math.round(v*S.cfg.taux):Math.round(v);
+const fdate=iso=>new Date(iso).toLocaleString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const fday=d=>d?new Date(d+'T00:00:00').toLocaleDateString('fr-FR',{month:'short',year:'numeric'}):'';
+
+/* ---------- Données ---------- */
+const LS='pharmagest-v1';
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({p:[...S.products.values()],s:[...S.sales.values()],c:S.cfg}))}catch(e){}}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){d.p.forEach(x=>S.products.set(x.id,x));d.s.forEach(x=>S.sales.set(x.id,x));Object.assign(S.cfg,d.c||{})}}catch(e){}}
+async function save(kind,obj){S[kind].set(obj.id,obj);if(db)await db.doc(kind+'/'+obj.id).set(obj);else saveLocal()}
+async function drop(kind,id){S[kind].delete(id);if(db)await db.doc(kind+'/'+id).delete();else saveLocal()}
+async function saveCfg(){if(db)await db.doc('settings/main').set({...S.cfg});else saveLocal()}
+
+async function boot(){
+  S.mode='local';loadLocal();S.ready=true;render();
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')}catch(e){}
+}
+
+/* ---------- Règles métier ---------- */
+const plist=()=>[...S.products.values()].sort((a,b)=>String(a.nom).localeCompare(String(b.nom),'fr'));
+function days(p){if(!p.peremption)return null;const d=new Date(p.peremption+'T00:00:00'),t=new Date();t.setHours(0,0,0,0);return Math.round((d-t)/864e5)}
+function flags(p){
+  const f=[],d=days(p);
+  if(d!==null&&d<0)f.push({t:'Expiré',c:'bad'});else if(d!==null&&d<=90)f.push({t:'Expire dans '+d+' j',c:'warn'});
+  if(p.stock<=0)f.push({t:'Rupture',c:'bad'});else if(p.stock<=p.seuil)f.push({t:'Stock bas',c:'warn'});
+  return f;
+}
+const chips=p=>flags(p).map(x=>`<span class="chip ${x.c}">${x.t}</span>`).join('');
+const isExp=p=>{const d=days(p);return d!==null&&d<0};
+function cartLines(){return S.cart.map(l=>({l,p:S.products.get(l.id)})).filter(x=>x.p)}
+function totals(){
+  const sous=cartLines().reduce((a,x)=>a+x.p.pv*x.l.qty,0);
+  const rem=Math.min(sous,Math.max(0,toFC(num(S.co.remise))));
+  return {sous,rem,total:sous-rem};
+}
+
+/* ---------- Vues ---------- */
+const views={
+caisse(){
+  const q=S.q.trim().toLowerCase();
+  const all=plist();
+  if(!all.length)return `<div class="card empty"><p><b>Aucun médicament en stock.</b></p><p>Ajoutez vos produits pour commencer à vendre.</p><button class="btn" data-act="newp">＋ Ajouter un médicament</button><button class="btn ghost" data-act="sample">Charger des exemples</button></div>`;
+  const list=all.filter(p=>!q||(p.nom+' '+(p.forme||'')).toLowerCase().includes(q)).slice(0,50);
+  let h=`<input id="q" class="inp srch" type="search" placeholder="Rechercher un médicament…" value="${esc(S.q)}" autocomplete="off">`;
+  const lines=cartLines();
+  if(lines.length){
+    const t=totals();
+    h+=`<section class="card"><h3>Panier</h3>`+lines.map(({l,p})=>`<div class="line"><div class="grow"><b>${esc(p.nom)}</b><small>${money(p.pv)} × ${l.qty}</small></div><div class="qty"><button data-act="dec" data-id="${p.id}" aria-label="Moins">−</button><span>${l.qty}</span><button data-act="inc" data-id="${p.id}" aria-label="Plus">+</button></div><div class="lt">${money(p.pv*l.qty)}</div><button class="x" data-act="del" data-id="${p.id}" aria-label="Retirer">✕</button></div>`).join('')+
+    `<label class="lbl" for="co-client">Client (facultatif)</label><input id="co-client" class="inp" value="${esc(S.co.client)}" placeholder="Nom du client">
+    <div class="g2"><div><label class="lbl" for="co-paiement">Paiement</label><select id="co-paiement" class="inp">${['Espèces','Mobile money','Carte','Crédit'].map(x=>`<option${S.co.paiement===x?' selected':''}>${x}</option>`).join('')}</select></div>
+    <div><label class="lbl" for="co-remise">Remise (${S.cfg.devise})</label><input id="co-remise" class="inp" inputmode="decimal" value="${esc(S.co.remise)}" placeholder="0"></div></div>
+    <div class="tot"><span>Total</span><span id="tot">${money(t.total)}</span></div>
+    <button class="btn full" data-act="valider"${S.busy?' disabled':''}>Valider la vente</button>
+    <button class="btn ghost full" style="margin-top:8px" data-act="vider">Vider le panier</button></section>`;
+  }
+  h+=list.length?list.map(p=>{
+    const off=p.stock<=0||isExp(p);
+    return `<button class="prow${off?' off':''}" data-act="add" data-id="${p.id}"><div class="grow"><div class="nm">${esc(p.nom)}</div><small>${esc(p.forme||'')}${p.unite?' · '+esc(p.unite):''} · Stock : ${p.stock}</small><div>${chips(p)}</div></div><div class="pr">${money(p.pv)}</div></button>`;
+  }).join(''):`<p class="empty">Aucun résultat pour « ${esc(S.q)} ».</p>`;
+  return h;
+},
+
+stock(){
+  const all=plist();
+  const q=S.sq.trim().toLowerCase();
+  const F={all:()=>true,low:p=>p.stock<=p.seuil,soon:p=>{const d=days(p);return d!==null&&d<=90},exp:isExp,out:p=>p.stock<=0};
+  const list=all.filter(p=>F[S.filter](p)&&(!q||(p.nom+' '+(p.forme||'')+' '+(p.lot||'')).toLowerCase().includes(q)));
+  let h=`<div class="bar"><input id="sq" class="inp" type="search" placeholder="Rechercher…" value="${esc(S.sq)}" autocomplete="off"><select id="filter" class="inp">${[['all','Tous'],['low','Stock bas'],['out','Rupture'],['soon','Péremption ≤ 90 j'],['exp','Expirés']].map(([v,t])=>`<option value="${v}"${S.filter===v?' selected':''}>${t}</option>`).join('')}</select></div>
+  <button class="btn full" style="margin-bottom:12px" data-act="newp">＋ Ajouter un médicament</button>`;
+  if(!all.length)return h+`<div class="card empty"><p>Votre stock est vide.</p><button class="btn ghost" data-act="sample">Charger des exemples</button></div>`;
+  h+=`<p class="sm">${list.length} produit(s) affiché(s) sur ${all.length}</p>`;
+  h+=list.map(p=>`<div class="card"><div class="srow"><div class="grow"><b>${esc(p.nom)}</b><small style="display:block">${esc(p.forme||'')}${p.unite?' · '+esc(p.unite):''}</small><small style="display:block">Achat ${money(p.pa)} → Vente ${money(p.pv)}</small>${p.peremption?`<small style="display:block">Péremption : ${fday(p.peremption)}${p.lot?' · Lot '+esc(p.lot):''}</small>`:''}<div>${chips(p)}</div></div><div class="stk">${p.stock}<small>seuil ${p.seuil}</small></div></div>
+  <div class="row" style="margin-top:10px"><button class="btn sm" data-act="recep" data-id="${p.id}">＋ Réception</button><button class="btn sm ghost" data-act="editp" data-id="${p.id}">Modifier</button></div></div>`).join('');
+  return h;
+},
+
+ventes(){
+  const all=[...S.sales.values()].sort((a,b)=>b.date.localeCompare(a.date));
+  const list=all.filter(s=>S.vf==='all'?true:S.vf==='unpaid'?(!s.annulee&&s.statut==='Impayé'):s.annulee);
+  const impayes=all.filter(s=>!s.annulee&&s.statut==='Impayé').reduce((a,s)=>a+s.total,0);
+  let h=`<div class="bar"><select id="vf" class="inp">${[['all','Toutes les ventes'],['unpaid','Crédits impayés'],['void','Annulées']].map(([v,t])=>`<option value="${v}"${S.vf===v?' selected':''}>${t}</option>`).join('')}</select></div>`;
+  if(impayes>0)h+=`<div class="card" style="background:var(--warn-bg);color:var(--warn)">Crédits impayés : <b>${money(impayes)}</b></div>`;
+  if(!list.length)return h+`<p class="empty">Aucune vente à afficher.</p>`;
+  return h+list.slice(0,150).map(s=>{
+    const open=S.open===s.id;
+    const st=s.annulee?'<span class="chip bad">Annulée</span>':s.statut==='Impayé'?'<span class="chip warn">Impayé</span>':'<span class="chip ok">Payé</span>';
+    return `<div class="card sale${s.annulee?' void':''}" data-act="toggle" data-id="${s.id}"><div class="hd"><div class="grow"><b class="tt">${money(s.total)}</b><small style="display:block">${fdate(s.date)} · ${s.items.length} article(s)${s.client?' · '+esc(s.client):''}</small></div><div style="text-align:right"><small>${esc(s.paiement)}</small><br>${st}</div></div>
+    ${open?`<div style="margin-top:8px">${s.items.map(i=>`<div class="line"><div class="grow">${esc(i.nom)}<small>${money(i.pv)} × ${i.qty}</small></div><div class="lt">${money(i.pv*i.qty)}</div></div>`).join('')}${s.remise?`<div class="line"><div class="grow">Remise</div><div class="lt">−${money(s.remise)}</div></div>`:''}
+    ${s.annulee?'':`<div class="row" style="margin-top:10px">${s.statut==='Impayé'?`<button class="btn sm" data-act="paid" data-id="${s.id}">Marquer payé</button>`:''}<button class="btn sm danger" data-act="cancelsale" data-id="${s.id}">Annuler la vente</button></div>`}</div>`:''}</div>`;
+  }).join('');
+},
+
+rapport(){
+  const act=[...S.sales.values()].filter(s=>!s.annulee);
+  const now=new Date();
+  const inP=s=>{if(S.period==='all')return true;const d=new Date(s.date);if(S.period==='today')return d.toDateString()===now.toDateString();return (now-d)<=(S.period==='7'?7:30)*864e5};
+  const ps=act.filter(inP);
+  const ca=ps.reduce((a,s)=>a+s.total,0);
+  const cout=ps.reduce((a,s)=>a+s.items.reduce((b,i)=>b+(i.pa||0)*i.qty,0),0);
+  const impayes=act.filter(s=>s.statut==='Impayé').reduce((a,s)=>a+s.total,0);
+  const prods=plist();
+  const valAchat=prods.reduce((a,p)=>a+p.pa*Math.max(0,p.stock),0);
+  const valVente=prods.reduce((a,p)=>a+p.pv*Math.max(0,p.stock),0);
+  const nLow=prods.filter(p=>p.stock>0&&p.stock<=p.seuil).length,nOut=prods.filter(p=>p.stock<=0).length;
+  const nSoon=prods.filter(p=>{const d=days(p);return d!==null&&d>=0&&d<=90}).length,nExp=prods.filter(isExp).length;
+  const agg={};ps.forEach(s=>s.items.forEach(i=>{const a=agg[i.nom]||(agg[i.nom]={qty:0,rev:0});a.qty+=i.qty;a.rev+=i.pv*i.qty}));
+  const top=Object.entries(agg).sort((a,b)=>b[1].rev-a[1].rev).slice(0,6);
+  const mx=top.length?top[0][1].rev:1;
+  return `<div class="bar"><select id="period" class="inp">${[['today',"Aujourd'hui"],['7','7 derniers jours'],['30','30 derniers jours'],['all','Tout']].map(([v,t])=>`<option value="${v}"${S.period===v?' selected':''}>${t}</option>`).join('')}</select></div>
+  <div class="kpis"><div class="kpi"><small>Chiffre d'affaires</small><b>${money(ca)}</b></div><div class="kpi good"><small>Marge estimée</small><b>${money(ca-cout)}</b></div><div class="kpi"><small>Nombre de ventes</small><b>${ps.length}</b></div><div class="kpi ${impayes>0?'bad':''}"><small>Crédits impayés</small><b>${money(impayes)}</b></div></div>
+  <section class="card"><h3>Meilleures ventes</h3>${top.length?top.map(([n,a])=>`<div class="tp"><span class="tn">${esc(n)}</span><span class="tb"><i style="width:${Math.max(4,Math.round(a.rev/mx*100))}%"></i></span><span class="tv">${a.qty}</span></div>`).join(''):'<p class="sm">Pas encore de ventes sur cette période.</p>'}</section>
+  <section class="card"><h3>Alertes de stock</h3>
+  <div class="row" style="flex-wrap:wrap"><span class="chip bad">${nOut} en rupture</span><span class="chip warn">${nLow} stock bas</span><span class="chip warn">${nSoon} péremption ≤ 90 j</span><span class="chip bad">${nExp} expiré(s)</span></div>
+  <div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="goto" data-f="low">Voir stock bas</button><button class="btn sm ghost" data-act="goto" data-f="soon">Voir péremptions</button></div></section>
+  <section class="card"><h3>Valeur du stock</h3><div class="line"><div class="grow">Au prix d'achat</div><b>${money(valAchat)}</b></div><div class="line"><div class="grow">Au prix de vente</div><b>${money(valVente)}</b></div><div class="line" style="border:0"><div class="grow">${prods.length} produit(s) référencé(s)</div></div></section>`;
+}
+};
+
+function render(){
+  const a=document.activeElement,id=a&&a.id,pos=a&&a.selectionStart,y=scrollY;
+  $('title').textContent=S.cfg.nom;
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
+  $('banner').hidden=S.mode!=='local';
+  const n=cartLines().length;$('bd').hidden=!n;$('bd').textContent=n;
+  $('view').innerHTML=S.ready?views[S.tab]():'<p class="empty">Chargement…</p>';
+  if(id){const e=$(id);if(e&&$('view').contains(e)){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
+  scrollTo(0,y);
+}
+
+/* ---------- Fenêtres ---------- */
+function modal(html){$('modal').innerHTML=`<div class="ov" data-act="ovclose"><div class="sheet">${html}</div></div>`}
+function closeModal(){$('modal').innerHTML=''}
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2800)}
+function ask(msg,label,fn){pending=fn;modal(`<h3>Confirmer</h3><p>${esc(msg)}</p><div class="row"><button class="btn ghost" data-act="close">Annuler</button><button class="btn danger" data-act="yes">${esc(label)}</button></div>`)}
+
+const FORMES=['Comprimé','Gélule','Sirop','Injectable','Pommade / Crème','Sachet','Collyre / Gouttes','Autre'];
+function prodForm(p){
+  const n=!p;p=p||{nom:'',forme:'Comprimé',unite:'boîte',pa:0,pv:0,stock:0,seuil:10,peremption:'',lot:''};
+  modal(`<h3>${n?'Nouveau médicament':'Modifier le médicament'}</h3>
+  <label class="lbl" for="f-nom">Nom et dosage *</label><input id="f-nom" class="inp" value="${esc(p.nom)}" placeholder="Ex. Paracétamol 500 mg">
+  <div class="g2"><div><label class="lbl" for="f-forme">Forme</label><select id="f-forme" class="inp">${FORMES.map(x=>`<option${p.forme===x?' selected':''}>${x}</option>`).join('')}</select></div>
+  <div><label class="lbl" for="f-unite">Unité de vente</label><input id="f-unite" class="inp" list="unites" value="${esc(p.unite||'')}"><datalist id="unites"><option>boîte<option>plaquette<option>comprimé<option>flacon<option>ampoule<option>sachet<option>tube</datalist></div></div>
+  <div class="g2"><div><label class="lbl" for="f-pa">Prix d'achat (${S.cfg.devise})</label><input id="f-pa" class="inp" inputmode="decimal" value="${toDisp(p.pa)||''}"></div>
+  <div><label class="lbl" for="f-pv">Prix de vente (${S.cfg.devise})</label><input id="f-pv" class="inp" inputmode="decimal" value="${toDisp(p.pv)||''}"></div></div>
+  <div class="g2"><div><label class="lbl" for="f-stock">Quantité en stock</label><input id="f-stock" class="inp" inputmode="numeric" value="${p.stock}"></div>
+  <div><label class="lbl" for="f-seuil">Seuil d'alerte</label><input id="f-seuil" class="inp" inputmode="numeric" value="${p.seuil}"></div></div>
+  <div class="g2"><div><label class="lbl" for="f-per">Date de péremption</label><input id="f-per" class="inp" type="date" value="${esc(p.peremption||'')}"></div>
+  <div><label class="lbl" for="f-lot">N° de lot</label><input id="f-lot" class="inp" value="${esc(p.lot||'')}"></div></div>
+  <div class="row" style="margin-top:16px"><button class="btn ghost" data-act="close">Annuler</button><button class="btn" data-act="savep" data-id="${n?'':p.id}">Enregistrer</button></div>
+  ${n?'':`<button class="btn ghost full" style="margin-top:10px;color:var(--bad)" data-act="delp" data-id="${p.id}">Supprimer ce médicament</button>`}`);
+}
+
+/* ---------- Actions ---------- */
+const A={
+tab(d){S.tab=d.tab;scrollTo(0,0);render()},
+goto(d){S.filter=d.f;S.tab='stock';scrollTo(0,0);render()},
+close(){closeModal()},
+ovclose(d,el,e){if(e.target===el)closeModal()},
+async yes(){const f=pending;pending=null;closeModal();if(f)try{await f()}catch(e){toast('Erreur : action non enregistrée')}},
+add(d){
+  const p=S.products.get(d.id);if(!p)return;
+  if(isExp(p))return toast('Produit expiré : vente bloquée');
+  const l=S.cart.find(x=>x.id===d.id),n=(l?l.qty:0)+1;
+  if(n>p.stock)return toast(p.stock<=0?'Produit en rupture':'Stock insuffisant ('+p.stock+' disponible)');
+  if(l)l.qty=n;else S.cart.push({id:d.id,qty:1});
+  render();
+},
+inc(d){A.add(d)},
+dec(d){const l=S.cart.find(x=>x.id===d.id);if(!l)return;l.qty--;if(l.qty<=0)S.cart=S.cart.filter(x=>x!==l);render()},
+del(d){S.cart=S.cart.filter(x=>x.id!==d.id);render()},
+vider(){S.cart=[];S.co.remise='';render()},
+async valider(){
+  if(S.busy)return;const lines=cartLines();if(!lines.length)return;
+  for(const {l,p} of lines){if(l.qty>p.stock)return toast('Stock insuffisant : '+p.nom);if(isExp(p))return toast('Produit expiré : '+p.nom)}
+  S.busy=true;render();
+  const t=totals();
+  const sale={id:uid(),date:new Date().toISOString(),items:lines.map(({l,p})=>({id:p.id,nom:p.nom,qty:l.qty,pv:p.pv,pa:p.pa})),
+    sousTotal:t.sous,remise:t.rem,total:t.total,paiement:S.co.paiement,client:S.co.client.trim(),statut:S.co.paiement==='Crédit'?'Impayé':'Payé',annulee:false};
+  try{
+    await save('sales',sale);
+    for(const {l,p} of lines)await save('products',{...p,stock:p.stock-l.qty});
+    S.cart=[];S.co={client:'',paiement:'Espèces',remise:''};
+    toast('Vente enregistrée : '+money(sale.total));
+  }catch(e){toast('Erreur : la vente n\'a pas pu être enregistrée')}
+  S.busy=false;render();
+},
+newp(){prodForm(null)},
+editp(d){const p=S.products.get(d.id);if(p)prodForm(p)},
+async savep(d){
+  const nom=$('f-nom').value.trim();if(!nom)return toast('Le nom est obligatoire');
+  const pv=toFC(num($('f-pv').value));if(pv<=0)return toast('Indiquez le prix de vente');
+  const old=d.id?S.products.get(d.id):null;
+  const p={...(old||{}),id:old?old.id:uid(),nom,forme:$('f-forme').value,unite:$('f-unite').value.trim(),pa:toFC(num($('f-pa').value)),pv,
+    stock:Math.max(0,Math.round(num($('f-stock').value))),seuil:Math.max(0,Math.round(num($('f-seuil').value))),peremption:$('f-per').value,lot:$('f-lot').value.trim()};
+  try{await save('products',p);closeModal();toast(old?'Médicament modifié':'Médicament ajouté')}catch(e){toast('Erreur d\'enregistrement')}
+  render();
+},
+delp(d){const p=S.products.get(d.id);if(!p)return;ask('Supprimer « '+p.nom+' » du stock ? Les ventes passées sont conservées.','Supprimer',async()=>{S.cart=S.cart.filter(x=>x.id!==p.id);await drop('products',p.id);toast('Médicament supprimé');render()})},
+recep(d){
+  const p=S.products.get(d.id);if(!p)return;
+  modal(`<h3>Réception de stock</h3><p class="muted">${esc(p.nom)} — stock actuel : <b>${p.stock}</b></p>
+  <label class="lbl" for="r-qty">Quantité reçue *</label><input id="r-qty" class="inp" inputmode="numeric" placeholder="0">
+  <div class="g2"><div><label class="lbl" for="r-pa">Nouveau prix d'achat (${S.cfg.devise})</label><input id="r-pa" class="inp" inputmode="decimal" placeholder="${toDisp(p.pa)}"></div>
+  <div><label class="lbl" for="r-per">Péremption du lot</label><input id="r-per" class="inp" type="date"></div></div>
+  <label class="lbl" for="r-lot">N° de lot</label><input id="r-lot" class="inp">
+  <div class="row" style="margin-top:16px"><button class="btn ghost" data-act="close">Annuler</button><button class="btn" data-act="saverecep" data-id="${p.id}">Ajouter au stock</button></div>`);
+},
+async saverecep(d){
+  const p=S.products.get(d.id);if(!p)return;
+  const q=Math.round(num($('r-qty').value));if(q<=0)return toast('Indiquez la quantité reçue');
+  const pa=num($('r-pa').value),per=$('r-per').value,lot=$('r-lot').value.trim();
+  const n={...p,stock:p.stock+q};if(pa>0)n.pa=toFC(pa);if(per)n.peremption=per;if(lot)n.lot=lot;
+  try{await save('products',n);closeModal();toast('+'+q+' ajouté(s) au stock')}catch(e){toast('Erreur d\'enregistrement')}
+  render();
+},
+toggle(d){S.open=S.open===d.id?null:d.id;render()},
+async paid(d,el,e){e.stopPropagation();const s=S.sales.get(d.id);if(!s)return;try{await save('sales',{...s,statut:'Payé'});toast('Vente marquée payée')}catch(x){toast('Erreur')}render()},
+cancelsale(d,el,e){
+  e.stopPropagation();const s=S.sales.get(d.id);if(!s)return;
+  ask('Annuler cette vente de '+money(s.total)+' ? Les produits retournent en stock.','Annuler la vente',async()=>{
+    for(const i of s.items){const p=S.products.get(i.id);if(p)await save('products',{...p,stock:p.stock+i.qty})}
+    await save('sales',{...s,annulee:true});toast('Vente annulée, stock rétabli');render();
+  });
+},
+settings(){
+  modal(`<h3>Réglages</h3>
+  <label class="lbl" for="c-nom">Nom de la pharmacie</label><input id="c-nom" class="inp" value="${esc(S.cfg.nom)}">
+  <div class="g2"><div><label class="lbl" for="c-dev">Afficher les prix en</label><select id="c-dev" class="inp"><option value="FC"${S.cfg.devise==='FC'?' selected':''}>Francs congolais (FC)</option><option value="USD"${S.cfg.devise==='USD'?' selected':''}>Dollars ($)</option></select></div>
+  <div><label class="lbl" for="c-taux">Taux : 1 $ = … FC</label><input id="c-taux" class="inp" inputmode="decimal" value="${S.cfg.taux}"></div></div>
+  <p class="sm">Les prix sont mémorisés en FC. Le taux sert seulement à l'affichage en dollars. Mettez-le à jour quand le taux change.</p>
+  <div class="row" style="margin-top:12px"><button class="btn ghost" data-act="close">Annuler</button><button class="btn" data-act="savecfg">Enregistrer</button></div>
+  <h3 style="margin-top:20px">Sauvegarde des données</h3><p class="sm">Les données sont stockées sur ce téléphone. Téléchargez une sauvegarde régulièrement et avant de changer de téléphone.</p>
+  <div class="row"><button class="btn ghost" data-act="backup">⬇ Sauvegarder</button><button class="btn ghost" data-act="pickrestore">⬆ Restaurer</button></div>
+  <input id="rf" type="file" accept="application/json,.json" hidden>`);
+},
+async savecfg(){
+  const t=num($('c-taux').value);if(t<=0)return toast('Taux invalide');
+  S.cfg={nom:$('c-nom').value.trim()||'Ma pharmacie',devise:$('c-dev').value,taux:t};
+  try{await saveCfg();closeModal();toast('Réglages enregistrés')}catch(e){toast('Erreur d\'enregistrement')}
+  render();
+},
+backup(){
+  const data=JSON.stringify({v:1,p:[...S.products.values()],s:[...S.sales.values()],c:S.cfg});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+  a.download='pharmagest-sauvegarde-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();toast('Sauvegarde téléchargée');
+},
+pickrestore(){$('rf').click()},
+async sample(){
+  const d=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
+  const ex=[['Paracétamol 500 mg','Comprimé','plaquette',300,500,120,30,540],['Amoxicilline 500 mg','Gélule','plaquette',1500,2500,60,20,420],
+  ['Artéméther/Luméfantrine 20/120 mg','Comprimé','boîte',4500,7000,40,15,300],['Quinine 300 mg injectable','Injectable','ampoule',1000,1800,12,30,365],
+  ['Métronidazole 500 mg','Comprimé','plaquette',800,1500,50,20,600],['Ibuprofène 400 mg','Comprimé','plaquette',700,1200,80,25,480],
+  ['Sels de réhydratation orale (SRO)','Sachet','sachet',400,800,100,30,250],['Cotrimoxazole 480 mg','Comprimé','boîte',1200,2000,35,15,390],
+  ['Albendazole 400 mg','Comprimé','boîte',600,1000,45,15,40],['Vitamine C 500 mg','Comprimé','tube',1500,2500,0,10,200],
+  ['Oméprazole 20 mg','Gélule','boîte',2000,3500,30,10,520],['Ciprofloxacine 500 mg','Comprimé','boîte',2500,4000,22,10,330]];
+  try{for(const e of ex)await save('products',{id:uid(),nom:e[0],forme:e[1],unite:e[2],pa:e[3],pv:e[4],stock:e[5],seuil:e[6],peremption:d(e[7]),lot:''});toast('Exemples ajoutés : modifiez les prix selon votre pharmacie')}catch(x){toast('Erreur')}
+  render();
+}
+};
+
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;
+  const f=A[el.dataset.act];if(f)f(el.dataset,el,e);
+});
+document.addEventListener('input',e=>{
+  const id=e.target.id;
+  if(id==='q'){S.q=e.target.value;render()}
+  else if(id==='sq'){S.sq=e.target.value;render()}
+  else if(id==='co-client')S.co.client=e.target.value;
+  else if(id==='co-remise'){S.co.remise=e.target.value;const t=$('tot');if(t)t.textContent=money(totals().total)}
+});
+document.addEventListener('change',e=>{
+  const id=e.target.id,v=e.target.value;
+  if(id==='co-paiement')S.co.paiement=v;
+  else if(id==='filter'){S.filter=v;render()}
+  else if(id==='vf'){S.vf=v;render()}
+  else if(id==='period'){S.period=v;render()}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id!=='rf'||!e.target.files[0])return;
+  e.target.files[0].text().then(t=>{
+    let d;try{d=JSON.parse(t)}catch(x){return toast('Fichier invalide')}
+    if(!d||!Array.isArray(d.p)||!Array.isArray(d.s))return toast('Fichier de sauvegarde non reconnu');
+    ask('Remplacer toutes les données actuelles par cette sauvegarde ('+d.p.length+' produits, '+d.s.length+' ventes) ?','Restaurer',async()=>{
+      S.products=new Map(d.p.map(x=>[x.id,x]));S.sales=new Map(d.s.map(x=>[x.id,x]));Object.assign(S.cfg,d.c||{});S.cart=[];saveLocal();toast('Sauvegarde restaurée');render();
+    });
+  }).catch(()=>toast('Lecture impossible'));
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+boot();
+</script>
+</body>
+</html>
